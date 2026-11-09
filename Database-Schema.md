@@ -11,7 +11,8 @@ The diagram shows intended reference targets inferred from field names. The extr
 
 | Collection | Type | Fields |
 | --- | --- | --- |
-| users | String | email, username, uid, phone_number, full_name |
+| users | String | email, username, uid, phone_number, full_name, NPScomment |
+| users | Integer| NPSscore|
 | users | ImagePath | photo_url |
 | users | DateTime | created_time |
 | users | Boolean | notifications |
