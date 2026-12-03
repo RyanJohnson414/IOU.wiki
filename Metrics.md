@@ -1,15 +1,51 @@
 # Metrics
 
-The team’s collection plan maps the following measures to HEART. Verify event deployment in Firebase before reporting results.
+## Instrumentation present in the export
 
-| HEART dimension | Measure | Collection |
+| Signal | Trigger / storage | Interpretation |
 | --- | --- | --- |
-| Happiness | Net Promoter Score | Ask for a 0–10 recommendation rating after the third settled slip. Subtract the percentage of detractors (0–6) from the percentage of promoters (9–10). |
-| Engagement | IOU activity | Count unique users who view, send or settle a slip in Firebase Analytics. |
-| Adoption | New accounts and first IOU | Compare Firebase Auth sign-ups with onboarding completion and first successful IOU creation. |
-| Retention | Weekly active users | Compare weekly IOU-active users over time. Track repeat users separately when measuring cohort retention. |
-| Task success | Create control CTR and settlement rate | Divide clicks by impressions and settled slips by total slips created. For settlement, validate that closed Firestore records represent settled IOUs before counting them. |
+| create_iou | Dashboard create-button tap | Start of the creation flow, not successful creation |
+| slip_sent | After SendIOU writes the IOU and inbox entry | Successful completion of those client actions |
+| slip_settled | Settlement acceptance path | Acceptance event; a single event may settle multiple slips |
+| NPSscore / NPScomment / NPSprompted | User document, on NPS submission | Latest stored response and prompt-completion flag |
+| create_iou_button_text | Remote Config string; default “New IOU” | Create-button wording on Dashboard, Friends, and FriendDetails |
 
-For the create-control experiments, log `iou_button_impression` when the control appears, `iou_button_click` when tapped, and `iou_created` after the Firestore write succeeds. Avoid putting account details or slip contents in event parameters.
+Remote Config initializes at startup, uses a one-minute fetch timeout and one-hour minimum fetch interval, then fetches and activates.
 
-[Team metrics plan](https://github.com/RyanJohnson414/IOU/blob/main/docs/METRICS.md)
+Source presence does not prove a console experiment is running.
+
+## NPS behavior
+
+The NPS trigger is at least three total loaded slips, not three settled slips as the old wiki stated.
+
+Submission writes asynchronously and closes the dialog. Verify persistence and repeat-prompt behavior on failed writes.
+
+NPS is calculated as:
+
+`Percentage of promoters (9–10) − percentage of detractors (0–6)`
+
+Scores of 7–8 are passive responses and remain part of the total response count.
+
+Do not count an absent score as zero.
+
+## HEART reporting
+
+| Dimension | Suggested measure | Qualification |
+| --- | --- | --- |
+| Happiness | Net Promoter Score | Use actual responses. |
+| Engagement | Users creating or settling slips | Verify event delivery and deduplication first. |
+| Adoption | New accounts reaching their first completed IOU | Requires a defined signup/onboarding funnel. |
+| Retention | Users returning to create or settle in subsequent weeks | Define cohort and active-user criteria consistently. |
+| Task success | Successful creations and settlement outcomes | Client events and document counts measure different things. |
+
+## Measurement limitations
+
+No verified impression event was found for create-button click-through rate. Taps alone cannot supply its denominator.
+
+The older planned event names `iou_button_impression`, `iou_button_click`, and `iou_created` are not the names observed in the current action paths.
+
+The two slip events include a `user` parameter supplied as a DocumentReference. Check Analytics DebugView for accepted types and delivery before using the results.
+
+Prefer aggregate or appropriately pseudonymous analysis and avoid recording slip text in analytics.
+
+This documentation update does not report experiment outcomes or production metrics.
