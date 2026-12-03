@@ -3,22 +3,47 @@
 ## System structure
 
 ```mermaid
-flowchart LR
-    Studio[FlutterFlow main and feature branches] --> Export[GitHub Flutter export]
-    Export --> Client[Flutter client]
-    Client --> Auth[Firebase Authentication]
-    Client --> Store[(Cloud Firestore)]
-    Client --> Functions[Callable and HTTP functions]
-    Functions --> Store
-    Functions --> Push[Firebase Cloud Messaging]
-    Client --> AI[Firebase AI / Google agent]
-    Client --> Analytics[Firebase Analytics]
-    Client --> Config[Remote Config]
+flowchart TB
+    App["IOU Flutter app"]
+
+    Auth["Firebase Authentication"]
+    DB[("Cloud Firestore")]
+    Fn["Cloud Functions"]
+    AI["Firebase AI Logic / Vertex AI"]
+    RC["Remote Config"]
+    Events["Firebase Analytics"]
+    FCM["Firebase Cloud Messaging"]
+    Device["Recipient device"]
+
+    App -->|"Sign up, sign in, password operations"| Auth
+    Auth -->|"Session and ID token"| App
+
+    App -->|"Read and write users, IOUs, inbox and feedback"| DB
+    DB -->|"Query results and document updates"| App
+
+    App -->|"Availability checks, friend requests, reminders"| Fn
+    Fn -->|"Validate requests; read and write data"| DB
+    Fn -->|"Result or error"| App
+
+    App -->|"Unsettled IOU information"| AI
+    AI -->|"Settlement suggestion"| App
+
+    RC -->|"Create-button wording"| App
+    App -->|"Creation and settlement events"| Events
+
+    Fn -->|"Reminder push when enabled and tokens exist"| FCM
+    FCM -.->|"Delivery depends on device and permission"| Device
 ```
 
-The client uses generated StatefulWidgets and page models, Firestore record classes, Firebase Auth, and GoRouter.
+This diagram shows how the running app communicates with its services. FlutterFlow and GitHub belong to the development process; they do not process users' requests at runtime.
 
-Much of the app writes Firestore directly. Cloud Functions handle friend requests, availability checks, and reminders. UI visibility checks do not replace database authorization.
+The client uses generated StatefulWidgets and page models, Firestore record classes, Firebase Authentication, and GoRouter.
+
+The app accesses Firestore directly for many operations. Cloud Functions handle specific backend operations rather than every database request.
+
+AI provides settlement suggestions. It does not automatically settle IOUs.
+
+The diagram reflects inspected source code, not proof that every service has passed production testing.
 
 ## Source map
 
@@ -58,6 +83,12 @@ Make UI, action, and schema changes in FlutterFlow, then export them to GitHub.
 
 Editing generated Dart alone does not update FlutterFlow and can be overwritten by a later export.
 
-Keep repository documentation under `docs/`, retain it across exports, and update this wiki with each meaningful release.
+Keep repository documentation under `docs/` if maintaining a repository copy, retain it across exports, and update this wiki with each meaningful release.
 
 Setup and branch procedures are in [Development Guide](Development-Guide).
+
+## Verification basis
+
+Checked December 3, 2026 against GitHub main at `8096883`. Application code was unchanged from the inspected export at `b81d6b4`; the intervening changes were to README.md.
+
+This page describes source wiring. It does not establish the current deployment status of every service.
