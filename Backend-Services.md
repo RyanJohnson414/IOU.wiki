@@ -1,28 +1,61 @@
 # Backend Services
 
-| Service | Observed configuration | Where to verify |
-| --- | --- | --- |
-| Authentication | Login and SignUp use email and password controls. | FlutterFlow Authentication and Firebase Authentication providers. |
-| Cloud Firestore | IOUs and users collections support dashboard and friend features. | Firebase console, including collection indexes and deployed Rules. |
-| Cloud Functions | usernameCheck is configured as an HTTP GET call in us-central1. | FlutterFlow API Calls and the Firebase project's Functions view for code ownership, deploy commands and logs. |
-| Analytics | No collection configuration was available in the snapshot. | Firebase Analytics and FlutterFlow action instrumentation. See [Metrics](Metrics) for the proposed plan. |
-| A/B testing and Remote Config | The repository documents planned experiments and Remote Config keys. | Firebase A/B Testing and Remote Config. |
-| Messaging | users.notifications is a Boolean preference. Delivery configuration was unavailable. | FlutterFlow notification settings and Firebase Cloud Messaging. |
+| Service | Current source evidence |
+| --- | --- |
+| Firebase Auth | Email/password account flows and generated auth helpers; onUserDeleted removes users/{uid}. |
+| Firestore | Three modeled collections, plus reminder audit/cooldown and token paths used by backend code. |
+| Custom functions | checkEmail, checkUsername, usernameCheck, sendFriendRequest, respondToFriendRequest, and sendReminder. |
+| Messaging | sendReminder reads recipient fcm_tokens and attempts notification/data payload delivery. |
+| Firebase AI | FriendDetails Google agent supplies settlement recommendations. |
+| Analytics | create_iou, slip_sent, and slip_settled action instrumentation. |
+| Remote Config | create_iou_button_text with “New IOU” default. |
+| Storage | Exported rules allow public reads under users/{userId} and owner-only writes there. |
 
-## Firestore security
+## Deployment layout
 
-Verify deployed rules with two test users before release. Check that signed-out clients cannot access private records, that an unrelated user cannot read or change a slip, and that clients cannot change a slip's owner to gain access. Check which profile fields must be searchable for friend discovery and which should stay private. These are test cases to run against the deployed rules, whose source was unavailable in the snapshot.
+`firebase/firebase.json` defines two function codebases:
 
-## Planned experiments
+- `custom_cloud_functions`
+- `functions`
 
-The repository describes four Firebase A/B Testing experiments. Check the Firebase console for deployment status and results.
+The custom package specifies:
 
-| Experiment | Remote Config | Evaluation |
-| --- | --- | --- |
-| Highlight the Create IOU icon with a circular background | `highlight_create_icon` | Create control CTR, adoption and successful IOU creation |
-| Compare sign-up button wording | Sign-up button text, key unspecified | New sign-ups by variant |
-| Compare +IOU with +New IOU | `create_iou_button_text` | Create control CTR and successful IOU creation |
-| Compare personalized and standard welcome text | `welcome_message` | First IOU creation, engagement and first-session completion |
+- Node 22
+- firebase-admin ^11.8.0
+- firebase-functions ^4.3.1
 
-[Team experiment plans](https://github.com/RyanJohnson414/IOU/blob/main/docs/ABTEST.md) · [Firebase project](https://console.firebase.google.com/project/iou-app-91edc/overview)
+Its index initializes Admin once and exports the six handlers. Individual custom function files should not initialize a second default app.
 
+The generic functions source includes an Auth deletion trigger that deletes the user's profile.
+
+It does not establish cascading removal of friendships, IOUs, notifications, audits, or storage files. Verify deletion requirements separately.
+
+## Exported Firestore rules
+
+| Collection | Exported access |
+| --- | --- |
+| IOUs | create/read/write allowed unconditionally; delete has a separate false rule |
+| notifications | create/read allowed unconditionally; write false; delete allowed to any authenticated user |
+| users | reads public; create/write/delete restricted to matching authenticated UID |
+
+Firestore grants access if any applicable allow condition succeeds.
+
+Consequently, IOUs' `allow write: if true` also permits deletes despite its separate false delete line.
+
+These exported rules are not a participant-only access policy. The deployed rules were not checked in this documentation pass.
+
+No explicit client rules are present for reminder audit/cooldown or fcm_tokens paths.
+
+Admin SDK function access bypasses client rules. Token registration behavior must be tested separately.
+
+## Deployment drift
+
+The inspected export's sendReminder only writes audit/cooldown, while an earlier deployment in this project included an inbox write.
+
+The currently deployed function was not rechecked here.
+
+Before redeploying, compare FlutterFlow's saved source, GitHub export, and deployed implementation so an export does not remove inbox integration.
+
+Firebase hosting configuration points at `public`. This alone does not establish a working web release artifact or deployed site.
+
+See [Development Guide](Development-Guide) for targeted deployment steps and [Testing and Known Gaps](Testing-and-Known-Gaps) for release verification.
